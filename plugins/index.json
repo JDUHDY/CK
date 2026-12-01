@@ -44,9 +44,9 @@
     },
     {
       "id": "batch-file-sender",
-      "name": "批量发文件",
-      "version": "1.0.0",
-      "description": "从总文件夹识别用户子文件夹并批量发送文件，支持全局/单人暂停继续、文件与联系人移除。",
+      "name": "一键收发",
+      "version": "2.0.0",
+      "description": "顶部“一键收发”入口：发文件按用户文件夹批量发送；收文件只扫描联系人私聊中发给自己的普通文件（按消息类型过滤，不含图片、语音、群聊）。支持暂停继续、目录/ZIP 保存与已下载记录。",
       "author": "CC 团队",
       "manifest_url": "./batch-file-sender/manifest.json"
     }
