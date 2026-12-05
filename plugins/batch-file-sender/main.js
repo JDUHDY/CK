@@ -215,6 +215,7 @@ class BatchFileSenderPlugin {
         this.refs.rxPickDir = this.overlay.querySelector('#bfs-rx-pick-dir');
         this.refs.rxSaveState = this.overlay.querySelector('#bfs-rx-save-state');
         this.refs.rxUsers = this.overlay.querySelector('#bfs-rx-users');
+        this.refs.rxUserSearch = this.overlay.querySelector('#bfs-rx-user-search');
         this.refs.rxUsersCount = this.overlay.querySelector('#bfs-rx-users-count');
         this.refs.rxRows = this.overlay.querySelector('#bfs-rx-rows');
         this.refs.rxList = this.overlay.querySelector('#bfs-rx-list');
@@ -390,10 +391,21 @@ class BatchFileSenderPlugin {
                 }
             }
             this.renderReceive();
+            this.saveFilterSettings();
         });
-        this.refs.rxUsers.addEventListener('change', () => this.updateReceiveContactsCount());
+        this.refs.rxUsers.addEventListener('change', () => {
+            this.savedContacts = new Set(this.getSelectedReceiveContacts());
+            this.updateReceiveContactsCount();
+            this.saveFilterSettings();
+        });
+        if (this.refs.rxUserSearch) {
+            this.refs.rxUserSearch.addEventListener('input', () => this.applyContactSearch());
+        }
         if (this.refs.rxDepth) {
-            this.refs.rxDepth.addEventListener('change', () => this.readScanOptions());
+            this.refs.rxDepth.addEventListener('change', () => {
+                this.readScanOptions();
+                this.saveFilterSettings();
+            });
         }
         [
             this.refs.filterMode, this.refs.filterName, this.refs.filterExcludeName,
@@ -455,6 +467,7 @@ class BatchFileSenderPlugin {
         if (this.refs.rxAutoInterval) {
             this.refs.rxAutoInterval.addEventListener('change', () => {
                 if (this.autoScanEnabled) this.startAutoScanTimer();
+                this.saveFilterSettings();
             });
         }
         if (this.refs.rxSaveMode) {
@@ -609,6 +622,9 @@ class BatchFileSenderPlugin {
                                                 <button class="bfs-btn" id="bfs-rx-users-none">清空</button>
                                             </span>
                                         </div>
+                                        <div class="bfs-users-search">
+                                            <input id="bfs-rx-user-search" class="bfs-input" type="search" placeholder="搜索联系人" autocomplete="off">
+                                        </div>
                                         <div class="bfs-rx-users" id="bfs-rx-users"></div>
                                     </div>
 
@@ -625,10 +641,10 @@ class BatchFileSenderPlugin {
                                             </span>
                                         </div>
                                         <div class="bfs-filter-quick">
-                                            <button class="bfs-chip" data-filter-ext="pdf,doc,docx,xls,xlsx,ppt,pptx,txt,md,csv">文档</button>
                                             <button class="bfs-chip" data-filter-ext="jpg,jpeg,png,gif,webp,bmp,heic">图片</button>
                                             <button class="bfs-chip" data-filter-ext="mp3,wav,m4a,aac,flac,ogg,mp4,mov,avi,mkv,webm">音视频</button>
                                             <button class="bfs-chip" data-filter-ext="zip,7z,rar,tar,gz">压缩包</button>
+                                            <button class="bfs-chip" data-filter-ext="pdf,doc,docx,xls,xlsx,ppt,pptx,txt,md,csv">文档</button>
                                             <button class="bfs-chip" data-filter-regex="tail">末尾4位日期</button>
                                             <button class="bfs-chip" data-filter-regex="head">前面4位日期</button>
                                         </div>
@@ -805,15 +821,29 @@ class BatchFileSenderPlugin {
     renderReceiveContacts() {
         if (!this.refs.rxUsers) return;
         const list = this.receiveContacts || [];
+        const saved = this.savedContacts;
+        const isChecked = (uid) => (saved ? saved.has(String(uid)) : true);
         this.refs.rxUsers.innerHTML = list.length
             ? list.map((uid) => `
                 <label class="bfs-rx-user">
-                    <input type="checkbox" class="bfs-rx-user-check" value="${this.escapeHtml(uid)}" checked>
+                    <input type="checkbox" class="bfs-rx-user-check" value="${this.escapeHtml(uid)}" ${isChecked(uid) ? 'checked' : ''}>
                     <span>${this.escapeHtml(uid)}</span>
                 </label>
             `).join('')
             : '<div class="bfs-empty" style="grid-column:1/-1;padding:12px;">没有可联系用户</div>';
+        this.applyContactSearch();
         this.updateReceiveContactsCount();
+    }
+
+    applyContactSearch() {
+        if (!this.refs.rxUsers) return;
+        const keyword = String(this.refs.rxUserSearch?.value || '').trim().toLowerCase();
+        this.refs.rxUsers.querySelectorAll('.bfs-rx-user').forEach((label) => {
+            const input = label.querySelector('.bfs-rx-user-check');
+            const uid = input ? String(input.value).toLowerCase() : '';
+            const matched = !keyword || uid.includes(keyword);
+            label.classList.toggle('hidden', !matched);
+        });
     }
 
     updateReceiveContactsCount() {
@@ -826,10 +856,16 @@ class BatchFileSenderPlugin {
 
     setAllReceiveContacts(checked) {
         if (!this.refs.rxUsers) return;
-        this.refs.rxUsers.querySelectorAll('.bfs-rx-user-check').forEach((cb) => {
+        this.refs.rxUsers.querySelectorAll('.bfs-rx-user').forEach((label) => {
+            const cb = label.querySelector('.bfs-rx-user-check');
+            if (!cb) return;
+            // 搜索时只对当前可见的联系人生效
+            if (label.classList.contains('hidden')) return;
             cb.checked = checked;
         });
+        this.savedContacts = new Set(this.getSelectedReceiveContacts());
         this.updateReceiveContactsCount();
+        this.saveFilterSettings();
     }
 
     getSelectedReceiveContacts() {
@@ -1498,18 +1534,36 @@ class BatchFileSenderPlugin {
 
     async saveFilterSettings() {
         const f = this.rxFilter || this.emptyFilter();
+        const prev = this.savedFilter || {};
+        const days = this.refs.rxDepth
+            ? Math.max(1, Math.min(3650, Math.floor(Number(this.refs.rxDepth.value) || 1)))
+            : (this.scanOptions.days || prev.days || 1);
+        const skipDownloaded = this.refs.rxSkip
+            ? !!this.refs.rxSkip.checked
+            : (typeof prev.skipDownloaded === 'boolean' ? prev.skipDownloaded : !!this.scanOptions.skipDownloaded);
+        const autoInterval = this.refs.rxAutoInterval
+            ? Math.max(1, Math.floor(Number(this.refs.rxAutoInterval.value) || 5))
+            : (this.autoIntervalMin || prev.autoInterval || 5);
+        const contacts = this.refs.rxUsers
+            ? this.getSelectedReceiveContacts()
+            : (Array.isArray(prev.contacts) ? prev.contacts : (this.savedContacts ? Array.from(this.savedContacts) : []));
         const saved = {
             mode: f.mode,
-            name: this.refs.filterName?.value || '',
-            excludeName: this.refs.filterExcludeName?.value || '',
-            ext: this.refs.filterExt?.value || '',
-            excludeExt: this.refs.filterExcludeExt?.value || '',
-            minMb: Number(this.refs.rxMinMb?.value) || 0,
-            maxMb: Number(this.refs.rxMaxMb?.value) || 0,
-            regex: this.refs.filterRegex?.value || '',
-            notify: this.notifyReceived
+            name: this.refs.filterName ? this.refs.filterName.value : (prev.name || ''),
+            excludeName: this.refs.filterExcludeName ? this.refs.filterExcludeName.value : (prev.excludeName || ''),
+            ext: this.refs.filterExt ? this.refs.filterExt.value : (prev.ext || ''),
+            excludeExt: this.refs.filterExcludeExt ? this.refs.filterExcludeExt.value : (prev.excludeExt || ''),
+            minMb: this.refs.rxMinMb ? (Number(this.refs.rxMinMb.value) || 0) : (prev.minMb || 0),
+            maxMb: this.refs.rxMaxMb ? (Number(this.refs.rxMaxMb.value) || 0) : (prev.maxMb || 0),
+            regex: this.refs.filterRegex ? this.refs.filterRegex.value : (prev.regex || ''),
+            notify: this.notifyReceived,
+            days,
+            skipDownloaded,
+            autoInterval,
+            contacts
         };
         this.savedFilter = saved;
+        if (this.refs.rxUsers) this.savedContacts = new Set(contacts.map(String));
         try {
             await this.api.storage.set('rx_filter', saved);
         } catch (e) {
@@ -1526,6 +1580,11 @@ class BatchFileSenderPlugin {
             this.rxFilter = { ...this.rxFilter, mode: saved.mode === 'skip' ? 'skip' : 'download' };
             this.savedFilter = saved;
             if (typeof saved.notify === 'boolean') this.notifyReceived = saved.notify;
+            if (typeof saved.days === 'number' && saved.days > 0) this.scanOptions.days = saved.days;
+            if (Array.isArray(saved.contacts)) this.savedContacts = new Set(saved.contacts.map(String));
+            if (typeof saved.autoInterval === 'number' && saved.autoInterval > 0) {
+                this.autoIntervalMin = Math.max(1, Math.floor(saved.autoInterval));
+            }
         } catch (e) {
             this.savedFilter = null;
         }
@@ -1542,8 +1601,17 @@ class BatchFileSenderPlugin {
             if (this.refs.rxMinMb) this.refs.rxMinMb.value = saved.minMb ? String(saved.minMb) : '';
             if (this.refs.rxMaxMb) this.refs.rxMaxMb.value = saved.maxMb ? String(saved.maxMb) : '';
             if (this.refs.filterRegex) this.refs.filterRegex.value = saved.regex || '';
+            if (this.refs.rxDepth && saved.days) this.refs.rxDepth.value = String(saved.days);
+            if (this.refs.rxSkip && typeof saved.skipDownloaded === 'boolean') {
+                this.refs.rxSkip.checked = saved.skipDownloaded;
+            }
+            if (this.refs.rxAutoInterval && saved.autoInterval) {
+                this.refs.rxAutoInterval.value = String(saved.autoInterval);
+                this.autoIntervalMin = Math.max(1, Math.floor(saved.autoInterval));
+            }
         }
         if (this.refs.rxNotify) this.refs.rxNotify.checked = this.notifyReceived;
+        this.readScanOptions();
         this.updateHistoryBadge();
         this.readFilters();
         this.updateFilterCount();

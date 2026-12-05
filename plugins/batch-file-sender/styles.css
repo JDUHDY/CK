@@ -257,7 +257,7 @@
 
 .bfs-summary {
     display: grid;
-    grid-template-columns: repeat(6, minmax(50px, 1fr));
+    grid-template-columns: repeat(6, minmax(40px, 1fr));
     gap: 8px;
     padding: 10px 14px;
     border-bottom: 1px solid #edf2f8;
@@ -380,7 +380,7 @@
     overflow-y: auto;
     // scrollbar-gutter: stable both-edges;
     scrollbar-width: thin;
-    padding: 10px 0;
+    padding: 10px 6px;
     background: #fff;
 }
 
@@ -453,7 +453,7 @@
 }
 
 .bfs-cell-label {
-    font-size: 11px;
+    font-size: 14px;
     color: #688093;
 }
 
@@ -734,7 +734,7 @@
 }
 
 .bfs-hint {
-    font-size: 11px;
+    font-size: 12px;
     color: #7a8ba0;
     white-space: nowrap;
 }
@@ -761,8 +761,42 @@
 }
 
 .bfs-block-actions .bfs-btn {
-    font-size: 11px;
+    font-size: 14px;
     padding: 2px 8px;
+}
+
+.bfs-users-search {
+    display: flex;
+    width: 100%;
+    margin-bottom: 6px;
+    box-sizing: border-box;
+}
+
+.bfs-users-search .bfs-input {
+    display: block;
+    flex: 1 1 auto;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+/* 宿主会自动把搜索框包进 .search-clear-wrap（inline-flex、宽度自适应），这里强制撑满 */
+.bfs-users-search > .search-clear-wrap {
+    display: flex;
+    flex: 1 1 auto;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.bfs-users-search > .search-clear-wrap > input {
+    width: 100%;
+    min-width: 0;
+}
+
+.bfs-rx-user.hidden {
+    display: none !important;
 }
 
 .bfs-rx-side .bfs-rx-users {
@@ -847,7 +881,7 @@
     align-items: center;
     gap: 6px;
     min-width: 0;
-    font-size: 11px;
+    font-size: 13px;
     color: #48627a;
 }
 
@@ -933,7 +967,7 @@
     align-items: center;
     gap: 10px;
     flex-wrap: wrap;
-    font-size: 11px;
+    font-size: 12px;
 }
 
 .bfs-history-toggle {
@@ -1019,7 +1053,7 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    font-size: 12px;
+    font-size: 14px;
     color: #33465c;
     min-width: 0;
     cursor: pointer;
